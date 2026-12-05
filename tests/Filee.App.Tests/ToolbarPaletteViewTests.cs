@@ -162,7 +162,8 @@ public class ToolbarPaletteViewTests
     /// </summary>
     // "Save as it is" (#1617), a copy to folder, is usable for every file and would sit in every palette these tests list.
     private static void WithoutPictureEditTools(PresetAvailabilityTests.Fixture f) =>
-        f.Store.Presets.RemoveAll(p => p.IsAnnotateTool || p.IsBackgroundTool || p.IsMetadataTool || p.IsUpscaleTool || p.IsCopyToFolder);
+        f.Store.Presets.RemoveAll(p => p.IsAnnotateTool || p.IsBackgroundTool || p.IsMetadataTool || p.IsUpscaleTool ||
+            p.IsRemoveBgTool || p.IsCopyToFolder);
 
     private static ToolbarProfile Profile(string id, params string[] extensions) => new()
     {
@@ -1071,7 +1072,8 @@ public class ToolbarPaletteViewTests
     public void A_finger_drags_as_the_mouse_does_on_a_page_that_fits(bool chip)
     {
         using var f = new PresetAvailabilityTests.Fixture();
-        f.Store.Presets.RemoveAll(p => p.IsCopyToFolder); // "Save as it is" (#1617) would add a chip to the palette these drags cross
+        // "Save as it is" (#1617) and "Remove BG" (palette-only, like Upscale) would add a chip to the palette these drags cross.
+        f.Store.Presets.RemoveAll(p => p.IsCopyToFolder || p.IsRemoveBgTool);
         using var vm = ThreeSlices(f, out var shown);
         using var view = TallView(vm);
         var to = chip ? view.Center(view.Donut) : view.Center(view.Box);
@@ -1371,7 +1373,8 @@ public class ToolbarPaletteViewTests
     public void A_finger_dragging_a_slice_ends_when_the_mouse_picks_another_donut()
     {
         using var f = new PresetAvailabilityTests.Fixture();
-        f.Store.Presets.RemoveAll(p => p.IsCopyToFolder); // "Save as it is" (#1617) would add a chip to the palette these drags cross
+        // "Save as it is" (#1617) and "Remove BG" (palette-only, like Upscale) would add a chip to the palette these drags cross.
+        f.Store.Presets.RemoveAll(p => p.IsCopyToFolder || p.IsRemoveBgTool);
         var (page, shown, other) = TwoDonuts(f);
         using var vm = page;
         Dispatcher.UIThread.RunJobs();
