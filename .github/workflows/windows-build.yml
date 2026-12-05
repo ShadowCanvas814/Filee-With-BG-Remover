@@ -1,0 +1,91 @@
+# An unsigned Windows build anyone can download straight from this repository's Actions tab, without a local .NET
+# toolchain. Useful for trying a branch (such as Remove BG) before it has its own signed release.
+#
+# Output (build/build-installer.ps1): Filee-win-Setup.exe (Filee's own installer, unsigned: Windows SmartScreen and
+# Explorer will warn, "More info" > "Run anyway") and Filee-win-Portable.zip, uploaded as the "windows-build" artifact
+# on the run's summary page. Signed, official builds still come from release.yml on a version tag.
+#
+# Trigger: automatic on a push to main or to a claude/* branch (this repo's assistant branches), and on demand from
+# the Actions tab ("Run workflow").
+name: Windows build (unsigned)
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Fonts
+        shell: pwsh
+        run: ./build/fetch-fonts.ps1
+
+      # Same cache key as ci.yml's build (win-x64) job, so whichever workflow runs first downloads it and the other
+      # reuses it.
+      - name: Restore Zig toolchain
+        id: zig
+        uses: actions/cache/restore@v5
+        with:
+          path: build/.cache/zig-x86_64-windows-0.16.0
+          key: zig-0.16.0-x86_64-windows
+
+      # Windows 11 top-level Explorer menu: FileeExplorerMenu.dll (C, built with a pinned Zig toolchain) and the
+      # unsigned sparse package FileeExplorerMenu.msix. Built before the tests so they check the real files.
+      - name: Build Explorer menu extension
+        timeout-minutes: 30
+        shell: pwsh
+        run: ./build/build-explorer-menu.ps1
+
+      - name: Save Zig toolchain
+        if: steps.zig.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: build/.cache/zig-x86_64-windows-0.16.0
+          key: zig-0.16.0-x86_64-windows
+
+      - name: Build
+        run: dotnet build Filee.slnx -c Release
+
+      # The UI tests on their own first (a crash names the running test and leaves a dump in TestResults), then the
+      # rest. No 7-Zip, rhwp, Pandoc, ExifTool or WeasyPrint here (unlike ci.yml): the engine tests that need them
+      # skip, trading their coverage for a shorter run; the build itself, and the installer it produces, are the same.
+      - name: Test UI on its own
+        run: dotnet test tests/Filee.App.Tests --no-build -c Release --blame-crash --blame-hang-timeout 5m --logger "console;verbosity=normal" --results-directory TestResults/app
+
+      - name: Test
+        run: dotnet test Filee.slnx --no-build -c Release --filter "FullyQualifiedName!~Filee.App.Tests"
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-build-test-results
+          path: TestResults/
+          if-no-files-found: ignore
+
+      # Publishes the app (Release, self-contained, ReadyToRun) with the Explorer menu extension, publishes Setup
+      # (one self-contained file), appends the app to it as a checked payload, and zips the portable copy.
+      - name: Build installer and portable zip
+        shell: pwsh
+        run: ./build/build-installer.ps1 -Portable
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-build
+          path: |
+            Releases/*-win-Setup.exe
+            Releases/*-win-Portable.zip
+          if-no-files-found: error
+          retention-days: 30

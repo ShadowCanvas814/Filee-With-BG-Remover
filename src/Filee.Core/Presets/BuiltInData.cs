@@ -390,12 +390,18 @@ public static class BuiltInData
     /// <summary>Id of the built-in "Upscale" tool (settings schema 73): in the palette, on no donut.</summary>
     public const string UpscaleId = "tool-upscale";
 
-    /// <summary>"Remove BG" (settings schema 117), on the images donut's front face.</summary>
+    /// <summary>Id of the built-in "Remove BG" tool (settings schema 117): in the palette, on no donut.</summary>
+    public const string RemoveBgId = "tool-remove-bg";
+
+    /// <summary>
+    /// "Remove BG" (settings schema 117): cuts the background out of a picture with AI (rembg), run locally.
+    /// In the palette only: the picture donuts are full.
+    /// </summary>
     public static List<Preset> RemoveBgPresets() =>
     [
         new()
         {
-            Id = "tool-remove-bg", NameKey = "preset.ai_remove_bg", TargetFormat = "png",
+            Id = RemoveBgId, NameKey = "preset.ai_remove_bg", TargetFormat = "png",
             Kind = PresetKind.Tool, Tool = Preset.RemoveBgTool, Output = { FileNamePattern = "{name}_nobg" },
         },
     ];
@@ -862,7 +868,7 @@ public static class BuiltInData
         {
             (List<string> Front, List<string> Back) layout = profile.Id switch
             {
-                "images" => (["to-png", "to-jpg", "to-webp", "to-gif", "to-pdf", "merge-pdf", "trace-svg", "tool-remove-bg"],
+                "images" => (["to-png", "to-jpg", "to-webp", "to-gif", "to-pdf", "merge-pdf", "trace-svg"],
                     ["tool-crop", "rotate", "remove-background", "merge-images", "compress-image", "half-size", "tool-image-edit", "zip-all"]),
                 "pdf" => (["to-png", "to-jpg", "to-docx", "to-xlsx", "pdf-slides", "to-txt", "to-hwpx", "to-hwp"],
                     ["pdf-edit", "pdf-split", "merge-pdf", "compress-pdf", "remove-metadata", "to-tiff", "to-html", "zip-all"]),
